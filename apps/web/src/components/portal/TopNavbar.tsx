@@ -303,6 +303,16 @@ export function TopNavbar({ onOpenMobileNav }: TopNavbarProps) {
                     <HelpCircle className="h-3.5 w-3.5 text-slate-400" />
                     Help &amp; Support
                   </Link>
+                  {user?.role === 'admin' && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5 text-indigo-500" />
+                      Admin Portal
+                    </Link>
+                  )}
                 </div>
                 <div className="border-t border-slate-100 p-1.5">
                   <button

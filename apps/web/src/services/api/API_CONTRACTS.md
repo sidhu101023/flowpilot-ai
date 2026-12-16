@@ -54,3 +54,41 @@ All responses follow `{ data: T, meta?: { requestId, timestamp } }` and require 
 - `POST /users/me/password` -> `{ message }`
 - `POST /users/me/sessions/revoke-others` -> `UserSettings`
 - `POST /users/me/integrations/{integrationId}/toggle` -> `UserSettings`
+
+## 8. Admin Portal (`adminService.ts`)
+All `/admin/*` endpoints require authenticated administrator context and server-side RBAC verification (`Super Admin`, `Organization Admin`, `Manager`, or custom admin role).
+
+- `GET /admin/me/permissions` -> `{ role: PlatformRole, userId: string }`
+- `GET /admin/notifications` -> `AdminNotification[]`
+- `POST /admin/notifications/{id}/read` -> `204`
+- `POST /admin/notifications/read-all` -> `204`
+- `GET /admin/search?q=...` -> `AdminGlobalSearchResult[]`
+- `GET /admin/overview` -> `AdminOverviewData`
+- `GET /admin/users` -> `AdminUserRecord[]`
+- `GET /admin/users/{userId}` -> `AdminUserDetails`
+- `PATCH /admin/users/{userId}` -> `AdminUserRecord`
+- `POST /admin/users/{userId}/status` -> `AdminUserRecord` (`{ status: 'active' | 'suspended' }`)
+- `POST /admin/users/{userId}/role` -> `AdminUserRecord` (`{ roleId }`, enforces last Super Admin safeguard)
+- `GET /admin/organizations` -> `OrganizationRecord[]`
+- `GET /admin/organizations/{orgId}` -> `OrganizationDetails`
+- `POST /admin/organizations` -> `OrganizationRecord`
+- `PATCH /admin/organizations/{orgId}` -> `OrganizationRecord`
+- `POST /admin/organizations/{orgId}/status` -> `OrganizationRecord`
+- `GET /admin/workflows` -> `AdminWorkflowRecord[]`
+- `POST /admin/workflows` -> `AdminWorkflowRecord`
+- `PATCH /admin/workflows/{workflowId}` -> `AdminWorkflowRecord`
+- `POST /admin/workflows/{workflowId}/status` -> `AdminWorkflowRecord`
+- `GET /admin/executions` -> `AdminExecutionRecord[]`
+- `GET /admin/executions/{executionId}` -> `AdminExecutionRecord`
+- `POST /admin/executions/{executionId}/cancel` -> `AdminExecutionRecord` (never exposes approval bypass)
+- `GET /admin/integrations` -> `AdminIntegration[]` (masked credential hints only; never returns secrets)
+- `POST /admin/integrations/{integrationId}/toggle` -> `AdminIntegration`
+- `PATCH /admin/integrations/{integrationId}` -> `AdminIntegration` (write-only secret rotation)
+- `GET /admin/roles` -> `PlatformRole[]`
+- `POST /admin/roles` -> `PlatformRole`
+- `PATCH /admin/roles/{roleId}` -> `PlatformRole`
+- `GET /admin/audit-logs` -> `AdminAuditLog[]` (immutable, append-only)
+- `GET /admin/system-health` -> `SystemHealthSnapshot`
+- `GET /admin/settings` -> `PlatformSettings`
+- `PUT /admin/settings` -> `PlatformSettings`
+- `POST /admin/settings/reset` -> `PlatformSettings`

@@ -9,6 +9,8 @@ export interface UserProfile {
   email: string;
   avatarDataUrl?: string;
   role: AccountRole;
+  platformRoleId?: string;
+  platformRoleName?: string;
   onboardingCompleted: boolean;
   createdAt: string;
 }

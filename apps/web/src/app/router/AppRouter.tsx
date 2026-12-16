@@ -1,7 +1,19 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { AdminProtectedRoute } from '@/app/router/AdminProtectedRoute';
 import { ProtectedRoute } from '@/app/router/ProtectedRoute';
+import { AdminLayout } from '@/components/admin/AdminLayout';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { DashboardLayout } from '@/components/portal/DashboardLayout';
+import { AdminOverviewPage } from '@/pages/Admin/AdminOverviewPage';
+import { AuditLogsPage } from '@/pages/Admin/AuditLogsPage';
+import { GlobalExecutionMonitorPage } from '@/pages/Admin/GlobalExecutionMonitorPage';
+import { IntegrationsPage } from '@/pages/Admin/IntegrationsPage';
+import { OrganizationsPage } from '@/pages/Admin/OrganizationsPage';
+import { PlatformSettingsPage } from '@/pages/Admin/PlatformSettingsPage';
+import { RolesPermissionsPage } from '@/pages/Admin/RolesPermissionsPage';
+import { SystemHealthPage } from '@/pages/Admin/SystemHealthPage';
+import { UsersManagementPage } from '@/pages/Admin/UsersManagementPage';
+import { WorkflowManagementPage } from '@/pages/Admin/WorkflowManagementPage';
 import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
 import { ExecutionDetailsPage } from '@/pages/Executions/ExecutionDetailsPage';
 import { ExecutionMonitorPage } from '@/pages/Executions/ExecutionMonitorPage';
@@ -33,7 +45,11 @@ function NotFoundPage({ backTo = '/' }: { backTo?: string }) {
       <div className="mt-6">
         <Link to={backTo}>
           <PrimaryButton>
-            {backTo === '/dashboard' ? 'Back to Dashboard' : 'Back to Home'}
+            {backTo === '/dashboard'
+              ? 'Back to Dashboard'
+              : backTo === '/admin'
+                ? 'Back to Admin Portal'
+                : 'Back to Home'}
           </PrimaryButton>
         </Link>
       </div>
@@ -77,6 +93,27 @@ export function AppRouter() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="help" element={<HelpSupportPage />} />
         <Route path="*" element={<NotFoundPage backTo="/dashboard" />} />
+      </Route>
+
+      <Route
+        path="/admin"
+        element={
+          <AdminProtectedRoute>
+            <AdminLayout />
+          </AdminProtectedRoute>
+        }
+      >
+        <Route index element={<AdminOverviewPage />} />
+        <Route path="users" element={<UsersManagementPage />} />
+        <Route path="organizations" element={<OrganizationsPage />} />
+        <Route path="workflows" element={<WorkflowManagementPage />} />
+        <Route path="executions" element={<GlobalExecutionMonitorPage />} />
+        <Route path="integrations" element={<IntegrationsPage />} />
+        <Route path="roles" element={<RolesPermissionsPage />} />
+        <Route path="audit-logs" element={<AuditLogsPage />} />
+        <Route path="system-health" element={<SystemHealthPage />} />
+        <Route path="settings" element={<PlatformSettingsPage />} />
+        <Route path="*" element={<NotFoundPage backTo="/admin" />} />
       </Route>
 
       <Route path="/home" element={<Navigate to="/" replace />} />

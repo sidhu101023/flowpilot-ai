@@ -4,6 +4,12 @@ import type {
   RegisterPayload,
   UserProfile,
 } from '@/types/auth';
+import {
+  appendAuthAuditToAdminStore,
+  findAdminDirectoryUserByEmail,
+  readAdminStore,
+  syncUserRegistrationToAdminStore,
+} from '@/services/mock/adminMockStore';
 import { API_CONFIG, ApiClientError, apiRequest } from './client';
 
 /**
@@ -76,49 +82,95 @@ const mockAuthAdapter: AuthServiceAdapter = {
       });
     }
 
+    // Check platform user directory for role assignment and suspension state
+    const directoryMatch = findAdminDirectoryUserByEmail(normalizedEmail);
+    if (directoryMatch?.user.status === 'suspended') {
+      throw new ApiClientError({
+        code: 'ACCOUNT_SUSPENDED',
+        message:
+          'This account has been suspended by an administrator. Contact your organization admin for assistance.',
+        status: 403,
+      });
+    }
+
     // Derive a friendly display name from email for returning mock session preview
     const existing = readStoredSession();
     const derivedName =
-      existing && existing.user.email.toLowerCase() === normalizedEmail
+      directoryMatch?.user.fullName ||
+      (existing && existing.user.email.toLowerCase() === normalizedEmail
         ? existing.user.fullName
         : normalizedEmail
             .split('@')[0]
             .replace(/[._-]+/g, ' ')
-            .replace(/\b\w/g, (c) => c.toUpperCase());
+            .replace(/\b\w/g, (c) => c.toUpperCase()));
+
+    const isPortalAdmin = Boolean(
+      directoryMatch?.role?.grantsAdminPortal ||
+        directoryMatch?.user.accountRole === 'admin'
+    );
 
     const session: AuthSession = {
       user: {
         id:
-          existing && existing.user.email.toLowerCase() === normalizedEmail
+          directoryMatch?.user.id ??
+          (existing && existing.user.email.toLowerCase() === normalizedEmail
             ? existing.user.id
-            : `mock-usr-${Date.now().toString(36)}`,
+            : `mock-usr-${Date.now().toString(36)}`),
         fullName: derivedName || 'FlowPilot User',
         email: normalizedEmail,
-        role: 'user',
-        onboardingCompleted:
-          existing && existing.user.email.toLowerCase() === normalizedEmail
+        role: isPortalAdmin ? 'admin' : 'user',
+        platformRoleId: directoryMatch?.user.roleId ?? 'member',
+        platformRoleName: directoryMatch?.user.roleName ?? 'Member',
+        onboardingCompleted: isPortalAdmin
+          ? true
+          : existing && existing.user.email.toLowerCase() === normalizedEmail
             ? existing.user.onboardingCompleted
             : true,
-        createdAt: existing?.user.createdAt ?? new Date().toISOString(),
+        createdAt:
+          directoryMatch?.user.registrationDate ??
+          existing?.user.createdAt ??
+          new Date().toISOString(),
       },
       isMockSession: true,
       rememberMe: credentials.rememberMe,
     };
 
     persistSession(session);
+    appendAuthAuditToAdminStore({
+      actorId: session.user.id,
+      actorName: session.user.fullName,
+      actorEmail: session.user.email,
+      action: 'user_login',
+      details: isPortalAdmin
+        ? `Signed in with ${session.user.platformRoleName} privileges.`
+        : 'Signed in to FlowPilot AI workspace.',
+    });
     return session;
   },
 
   async register(payload) {
     await wait(500);
 
+    const adminState = readAdminStore();
+    if (!adminState.settings.users.registrationEnabled) {
+      throw new ApiClientError({
+        code: 'REGISTRATION_DISABLED',
+        message:
+          'New user registrations are currently disabled by platform administrators.',
+        status: 403,
+      });
+    }
+
     const normalizedEmail = payload.email.trim().toLowerCase();
+    const userId = `mock-usr-${Date.now().toString(36)}`;
     const session: AuthSession = {
       user: {
-        id: `mock-usr-${Date.now().toString(36)}`,
+        id: userId,
         fullName: payload.fullName.trim(),
         email: normalizedEmail,
         role: 'user',
+        platformRoleId: adminState.settings.users.defaultRoleId || 'member',
+        platformRoleName: 'Member',
         onboardingCompleted: false,
         createdAt: new Date().toISOString(),
       },
@@ -127,11 +179,26 @@ const mockAuthAdapter: AuthServiceAdapter = {
     };
 
     persistSession(session);
+    syncUserRegistrationToAdminStore({
+      id: userId,
+      fullName: session.user.fullName,
+      email: normalizedEmail,
+    });
     return session;
   },
 
   async signOut() {
+    const current = readStoredSession();
     await wait(150);
+    if (current?.user) {
+      appendAuthAuditToAdminStore({
+        actorId: current.user.id,
+        actorName: current.user.fullName,
+        actorEmail: current.user.email,
+        action: 'user_logout',
+        details: 'Signed out of active session.',
+      });
+    }
     persistSession(null);
   },
 

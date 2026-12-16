@@ -60,6 +60,8 @@ export function LoginPage() {
       const fromPath = (location.state as { from?: string } | null)?.from;
       if (fromPath && fromPath !== '/login' && fromPath !== '/register') {
         navigate(fromPath, { replace: true });
+      } else if (session.user.role === 'admin') {
+        navigate('/admin', { replace: true });
       } else if (session.user.onboardingCompleted) {
         navigate('/dashboard', { replace: true });
       } else {
