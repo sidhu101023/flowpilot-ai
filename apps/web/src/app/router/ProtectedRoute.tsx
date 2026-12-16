@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { LoadingState } from '@/components/portal/LoadingState';
 import { useAuth } from '@/hooks/useAuth';
 
 interface ProtectedRouteProps {
@@ -11,8 +12,18 @@ export function ProtectedRoute({
   children,
   requireOnboardingComplete = false,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
+
+  if (isLoading && !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div className="w-full max-w-sm">
+          <LoadingState label="Verifying your workspace session..." />
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
