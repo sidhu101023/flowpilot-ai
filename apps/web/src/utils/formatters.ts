@@ -50,9 +50,19 @@ export function formatFileSize(bytes?: number): string {
 export function triggerFileDownload(
   filename: string,
   content: string,
-  mimeType = 'application/json'
+  mimeType = 'application/json',
+  encoding: 'utf-8' | 'base64' = 'utf-8'
 ): void {
-  const blob = new Blob([content], { type: mimeType });
+  let blobPart: BlobPart = content;
+  if (encoding === 'base64') {
+    const binary = window.atob(content);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    blobPart = bytes;
+  }
+  const blob = new Blob([blobPart], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

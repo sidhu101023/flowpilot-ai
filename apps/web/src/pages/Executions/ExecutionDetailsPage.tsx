@@ -19,7 +19,9 @@ import { ProgressBar } from '@/components/portal/ProgressBar';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { usePortalMeta } from '@/app/providers/PortalContext';
 import { approvalService } from '@/services/api/approvalService';
+import { API_CONFIG } from '@/services/api/client';
 import { executionService } from '@/services/api/executionService';
+import { workspaceService } from '@/services/api/workspaceService';
 import type { ApprovalRequest } from '@/types/approval';
 import type { WorkflowExecution } from '@/types/execution';
 import {
@@ -98,10 +100,18 @@ export function ExecutionDetailsPage() {
         note,
         destructiveConfirmed,
       });
-      setApproval(result.approval);
       if (result.execution) {
         setExecution(result.execution);
+        if (result.execution.pendingApprovalId) {
+          const nextApr = await approvalService.getApprovalById(
+            result.execution.pendingApprovalId
+          );
+          setApproval(nextApr);
+        } else {
+          setApproval(result.approval);
+        }
       } else {
+        setApproval(result.approval);
         await loadExecution();
       }
       setDecisionNotice(
@@ -124,10 +134,18 @@ export function ExecutionDetailsPage() {
         decision: 'rejected',
         note,
       });
-      setApproval(result.approval);
       if (result.execution) {
         setExecution(result.execution);
+        if (result.execution.pendingApprovalId) {
+          const nextApr = await approvalService.getApprovalById(
+            result.execution.pendingApprovalId
+          );
+          setApproval(nextApr);
+        } else {
+          setApproval(result.approval);
+        }
       } else {
+        setApproval(result.approval);
         await loadExecution();
       }
       setDecisionNotice(
@@ -154,6 +172,33 @@ export function ExecutionDetailsPage() {
     } finally {
       setCancelling(false);
     }
+  };
+
+  const handleDownloadArtifact = async (file: {
+    id: string;
+    name: string;
+    path: string;
+    mimeType: string;
+  }) => {
+    if (API_CONFIG.authMode === 'fastapi') {
+      try {
+        const payload = await workspaceService.getDownloadPayload(file.id);
+        triggerFileDownload(
+          payload.filename,
+          payload.content,
+          payload.mimeType,
+          payload.encoding
+        );
+        return;
+      } catch {
+        // Fallback below if artifact isn't in workspace storage
+      }
+    }
+    triggerFileDownload(
+      file.name,
+      `Generated artifact metadata for ${file.path}`,
+      file.mimeType
+    );
   };
 
   if (loading) return <LoadingState label="Loading execution details..." />;
@@ -393,9 +438,17 @@ export function ExecutionDetailsPage() {
 
           {/* Generated Files */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-subtle">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Generated Files &amp; Results
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Generated Files &amp; Results
+              </h2>
+              <Link
+                to="/dashboard/workspace"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Open Workspace →
+              </Link>
+            </div>
             {execution.generatedFiles.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
                 No output files generated for this execution yet.
@@ -407,7 +460,10 @@ export function ExecutionDetailsPage() {
                     key={file.id}
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <Link
+                      to={`/dashboard/workspace?path=${encodeURIComponent(file.path)}`}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 hover:opacity-80"
+                    >
                       <FileText className="h-4 w-4 shrink-0 text-blue-600" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-slate-900">
@@ -417,16 +473,10 @@ export function ExecutionDetailsPage() {
                           {file.path} • {formatFileSize(file.sizeBytes)}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                     <button
                       type="button"
-                      onClick={() =>
-                        triggerFileDownload(
-                          file.name,
-                          `Generated artifact metadata for ${file.path}`,
-                          file.mimeType
-                        )
-                      }
+                      onClick={() => void handleDownloadArtifact(file)}
                       className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
                       aria-label={`Download ${file.name}`}
                     >

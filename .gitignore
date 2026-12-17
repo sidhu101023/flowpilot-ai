@@ -23,6 +23,9 @@ venv/
 .env.*
 !.env.example
 
+# Local uploaded workspace files
+services/api/storage/
+
 # Logs
 *.log
 npm-debug.log*

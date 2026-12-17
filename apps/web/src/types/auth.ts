@@ -24,6 +24,7 @@ export interface AuthSession {
   isMockSession: boolean;
   rememberMe: boolean;
   tokenType?: 'Bearer';
+  accessToken?: string;
   expiresAt?: string;
 }
 

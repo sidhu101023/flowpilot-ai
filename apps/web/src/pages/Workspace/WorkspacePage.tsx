@@ -193,7 +193,12 @@ export function WorkspacePage() {
   const handleDownload = async (item: WorkspaceItem) => {
     try {
       const payload = await workspaceService.getDownloadPayload(item.id);
-      triggerFileDownload(payload.filename, payload.content, payload.mimeType);
+      triggerFileDownload(
+        payload.filename,
+        payload.content,
+        payload.mimeType,
+        payload.encoding
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to download file.');
     }

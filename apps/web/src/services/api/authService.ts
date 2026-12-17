@@ -10,7 +10,12 @@ import {
   readAdminStore,
   syncUserRegistrationToAdminStore,
 } from '@/services/mock/adminMockStore';
-import { API_CONFIG, ApiClientError, apiRequest } from './client';
+import {
+  API_CONFIG,
+  ApiClientError,
+  apiRequest,
+  registerAccessTokenProvider,
+} from './client';
 
 /**
  * Storage keys hold ONLY non-sensitive session metadata & UI preferences.
@@ -271,3 +276,5 @@ const fastApiAuthAdapter: AuthServiceAdapter = {
 
 export const authService: AuthServiceAdapter =
   API_CONFIG.authMode === 'fastapi' ? fastApiAuthAdapter : mockAuthAdapter;
+
+registerAccessTokenProvider(() => readStoredSession()?.accessToken ?? null);

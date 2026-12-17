@@ -12,7 +12,12 @@ export interface WorkspaceService {
   listAllItems(): Promise<WorkspaceItem[]>;
   createFolder(name: string, parentId: string | null): Promise<WorkspaceItem>;
   uploadFile(file: File, parentId: string | null): Promise<WorkspaceItem>;
-  getDownloadPayload(itemId: string): Promise<{ filename: string; content: string; mimeType: string }>;
+  getDownloadPayload(itemId: string): Promise<{
+    filename: string;
+    content: string;
+    mimeType: string;
+    encoding?: 'utf-8' | 'base64';
+  }>;
 }
 
 const PREVIEWABLE_EXTENSIONS = new Set(['md', 'txt', 'json', 'ts', 'tsx', 'py', 'yml', 'yaml', 'csv']);
@@ -224,9 +229,12 @@ const fastApiWorkspaceService: WorkspaceService = {
     return res.data;
   },
   async getDownloadPayload(itemId) {
-    const res = await apiRequest<{ filename: string; content: string; mimeType: string }>(
-      `/files/${itemId}/download`
-    );
+    const res = await apiRequest<{
+      filename: string;
+      content: string;
+      mimeType: string;
+      encoding?: 'utf-8' | 'base64';
+    }>(`/files/${itemId}/download`);
     return res.data;
   },
 };

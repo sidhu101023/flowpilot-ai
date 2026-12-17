@@ -6,7 +6,10 @@ import type { ApiError, ApiResponse, AuthMode } from '@/types/api';
  * so switching VITE_AUTH_MODE=fastapi in Phase 2 requires zero UI changes.
  */
 export const API_CONFIG = {
-  baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1',
+  // Bind the local API explicitly to IPv4. On Windows, `localhost` may resolve
+  // to IPv6 while uvicorn is listening on 127.0.0.1, which surfaces in the UI
+  // only as the unhelpful browser error "Failed to fetch".
+  baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1',
   wsBaseUrl: import.meta.env.VITE_WS_BASE_URL || 'ws://localhost:8000/ws',
   authMode: (import.meta.env.VITE_AUTH_MODE as AuthMode) || 'mock',
 };
@@ -48,11 +51,19 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_CONFIG.baseUrl}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_CONFIG.baseUrl}${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new ApiClientError({
+      code: 'NETWORK_ERROR',
+      message: `Unable to reach the FlowPilot API at ${API_CONFIG.baseUrl}. Check that the API is running on port 8000 and reload the page.`,
+    });
+  }
 
   if (!response.ok) {
     let parsedError: ApiError = {
