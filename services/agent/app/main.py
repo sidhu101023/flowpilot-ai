@@ -6,8 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_agent_settings
-from app.graph.builder import run_planning_graph
-from app.graph.nodes.execute import execute_workflow_with_llm
+from app.graph.builder import run_execution_graph, run_planning_graph
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_provider
 from app.schemas.execution import AgentExecuteRequest, AgentExecuteResponse
@@ -62,9 +61,11 @@ def plan_workflow(request: AiWorkflowPlanRequest) -> AiWorkflowPlanResponse:
 
 @app.post("/agent/execute", response_model=AgentExecuteResponse, tags=["execution"])
 def execute_workflow(request: AgentExecuteRequest) -> AgentExecuteResponse:
-    """Synthesize workflow output summary and artifact content using the configured LLM."""
+    """Run the Discover -> Execute -> Verify -> Recover LangGraph pipeline."""
     try:
-        return execute_workflow_with_llm(request)
+        return run_execution_graph(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

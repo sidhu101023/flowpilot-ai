@@ -47,7 +47,7 @@ class DocumentExtractionRequest(BaseModel):
 class DocumentExtractionResult(BaseModel):
     """Structured extraction output persisted to document_extractions."""
 
-    provider: Literal["aws_textract", "mock_textract"]
+    provider: Literal["aws_textract", "mock_textract", "docx_xml"]
     status: Literal["completed", "failed"]
     textractJobId: str | None = None
     extractedText: str = ""

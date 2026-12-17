@@ -5,13 +5,14 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-SUPPORTED_TEXTRACT_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "tiff", "tif"}
+SUPPORTED_TEXTRACT_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "tiff", "tif", "docx"}
 SUPPORTED_TEXTRACT_MIME_TYPES = {
     "application/pdf",
     "image/png",
     "image/jpeg",
     "image/jpg",
     "image/tiff",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
 SYNC_TEXTRACT_MAX_BYTES = 5 * 1024 * 1024
@@ -75,6 +76,8 @@ def _validate_magic_signature(ext: str, raw_bytes: bytes) -> None:
         raw_bytes.startswith(b"II*\x00") or raw_bytes.startswith(b"MM\x00*")
     ):
         raise DocumentValidationError("File extension is .tiff but content is not a valid TIFF header.")
+    if ext == "docx" and not raw_bytes.startswith(b"PK\x03\x04"):
+        raise DocumentValidationError("File extension is .docx but content is not a valid DOCX archive.")
 
 
 def decode_base64_document(content_base64: str) -> bytes:

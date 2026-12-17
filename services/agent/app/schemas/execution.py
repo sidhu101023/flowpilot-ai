@@ -7,6 +7,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
+class AdaptationPolicySchema(BaseModel):
+    """Adaptation and bounded self-recovery policy matching WorkflowAdaptationPolicy."""
+
+    handleMissingFiles: Literal["ask_user", "skip_with_warning", "fail"] = "skip_with_warning"
+    adaptFolderStructure: bool = True
+    adaptInputFormats: bool = True
+    autoRecoveryAttempts: int = Field(default=1, ge=0, le=3)
+
+
 class WorkspaceResourceInput(BaseModel):
     """Sanitized workspace file/folder context sent to the AI agent."""
 
@@ -28,6 +37,7 @@ class AgentExecuteRequest(BaseModel):
     inputs: dict[str, str] = Field(default_factory=dict)
     steps: list[dict[str, Any]] = Field(default_factory=list)
     resources: list[WorkspaceResourceInput] = Field(default_factory=list)
+    adaptationPolicy: AdaptationPolicySchema | None = None
 
 
 class LlmExecutionArtifactOutput(BaseModel):
@@ -61,3 +71,7 @@ class AgentExecuteResponse(LlmExecutionArtifactOutput):
 
     providerLabel: str
     isDemoFallback: bool = False
+    verificationPassed: bool = True
+    verificationNotes: list[str] = Field(default_factory=list)
+    adaptationEvents: list[str] = Field(default_factory=list)
+    recoveryAttempts: int = 0

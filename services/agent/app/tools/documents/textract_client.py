@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from abc import ABC, abstractmethod
 from typing import Any
@@ -129,6 +130,57 @@ class MockTextractClient(BaseTextractClient):
         extract_forms: bool = True,
         extract_tables: bool = True,
     ) -> list[dict[str, Any]]:
+        # If the PDF contains uncompressed literal text strings `(line)`, extract them cleanly.
+        literal_texts = [
+            match.replace(rb"\(", b"(").replace(rb"\)", b")").strip()
+            for match in re.findall(rb"\(([^()]{3,300})\)", document_bytes)
+        ]
+        decoded_lines = [
+            bytes_chunk.decode("utf-8", errors="ignore").strip()
+            for bytes_chunk in literal_texts
+        ]
+        readable_lines = [line for line in decoded_lines if any(ch.isalnum() for ch in line)]
+        if readable_lines:
+            blocks: list[dict[str, Any]] = [
+                {
+                    "Id": f"line-{idx}",
+                    "BlockType": "LINE",
+                    "Page": 1,
+                    "Text": line,
+                    "Confidence": 98.5,
+                }
+                for idx, line in enumerate(readable_lines[:80], start=1)
+            ]
+            if extract_forms:
+                for idx, line in enumerate(readable_lines[:20], start=1):
+                    if ":" in line:
+                        k_part, v_part = line.split(":", 1)
+                        k_clean, v_clean = k_part.strip(), v_part.strip()
+                        if k_clean and v_clean:
+                            blocks.extend(
+                                [
+                                    {"Id": f"w-k{idx}", "BlockType": "WORD", "Text": f"{k_clean}:"},
+                                    {"Id": f"w-v{idx}", "BlockType": "WORD", "Text": v_clean},
+                                    {
+                                        "Id": f"kv-k{idx}",
+                                        "BlockType": "KEY_VALUE_SET",
+                                        "EntityTypes": ["KEY"],
+                                        "Confidence": 97.5,
+                                        "Relationships": [
+                                            {"Type": "CHILD", "Ids": [f"w-k{idx}"]},
+                                            {"Type": "VALUE", "Ids": [f"kv-v{idx}"]},
+                                        ],
+                                    },
+                                    {
+                                        "Id": f"kv-v{idx}",
+                                        "BlockType": "KEY_VALUE_SET",
+                                        "EntityTypes": ["VALUE"],
+                                        "Relationships": [{"Type": "CHILD", "Ids": [f"w-v{idx}"]}],
+                                    },
+                                ]
+                            )
+            return blocks
+
         size_kb = max(1, round(len(document_bytes) / 1024))
         blocks: list[dict[str, Any]] = [
             {

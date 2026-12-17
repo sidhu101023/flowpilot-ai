@@ -17,6 +17,132 @@ function delay(ms = 220): Promise<void> {
 
 function buildDemoAiPlan(req: AiWorkflowPlanRequest): AiWorkflowPlanResponse {
   const promptLower = req.prompt.toLowerCase();
+  const isAssignment = /\b(assignment|rubric|submission|deadline|syllabus|mini[\s_-]*project|coursework|word[\s_-]*count|lms)\b/.test(
+    `${promptLower} ${req.selectedResourcePaths.join(' ').toLowerCase()}`
+  );
+  if (isAssignment) {
+    const folder = req.selectedResourcePaths[0] || '/workspace/Assignments/DBMS_Mini_Project';
+    return {
+      isDemoFallback: true,
+      providerLabel: 'Demo Mode (Assignment Workflow Planner)',
+      proposedName: 'Assignment Submission & Readiness Organizer',
+      proposedDescription: req.prompt.trim(),
+      proposedCategory: req.category || 'Education & Coursework',
+      steps: [
+        {
+          id: 'assign-step-1',
+          order: 1,
+          title: 'Collect Assignment Folder & Inputs',
+          description: `Collect PDFs, DOCX files, and reference materials from ${folder}.`,
+          actionType: 'discover',
+          requiresApproval: false,
+          estimatedDurationSec: 3,
+          adaptationHint: 'Adapts automatically to nested reference subfolders.',
+        },
+        {
+          id: 'assign-step-2',
+          order: 2,
+          title: 'AI File Discovery (Instructions vs References)',
+          description: 'Identify assignment instructions, grading rubrics, reference documents, and submission requirements.',
+          actionType: 'discover',
+          requiresApproval: false,
+          estimatedDurationSec: 4,
+        },
+        {
+          id: 'assign-step-3',
+          order: 3,
+          title: 'Extract Deadlines, Format & Word Count',
+          description: 'Extract deadline, format, word count, questions, and submission instructions.',
+          actionType: 'read',
+          requiresApproval: false,
+          estimatedDurationSec: 5,
+        },
+        {
+          id: 'assign-step-4',
+          order: 4,
+          title: 'Plan 8-Subtask Checklist & Deadlines',
+          description: 'Generate an 8-subtask checklist with target milestones.',
+          actionType: 'plan',
+          requiresApproval: false,
+          estimatedDurationSec: 4,
+        },
+        {
+          id: 'assign-step-5',
+          order: 5,
+          title: 'Prepare Draft Submission Package',
+          description: 'Organize reference documents and prepare a draft submission package.',
+          actionType: 'transform',
+          requiresApproval: false,
+          estimatedDurationSec: 5,
+        },
+        {
+          id: 'assign-step-6',
+          order: 6,
+          title: 'Verify Files, Naming & Missing Components',
+          description: 'Check required files, naming conventions, formats, and missing components.',
+          actionType: 'verify',
+          requiresApproval: false,
+          estimatedDurationSec: 3,
+        },
+        {
+          id: 'assign-step-7',
+          order: 7,
+          title: 'Student Review & Approve Final Package',
+          description: 'Student reviews and approves the final submission package before finalizing.',
+          actionType: 'write',
+          requiresApproval: true,
+          isDestructive: false,
+          estimatedDurationSec: 3,
+        },
+      ],
+      permissions: [
+        {
+          id: 'assign-perm-1',
+          scope: 'fs:read',
+          label: 'Read Assignment Folder & Documents',
+          description: `Read PDFs, DOCX files, and references inside ${folder}.`,
+          riskLevel: 'low',
+          requiresApproval: false,
+          targetPath: folder,
+        },
+        {
+          id: 'assign-perm-2',
+          scope: 'fs:write',
+          label: 'Save Final Submission Package',
+          description: 'Write organized submission package and checklist after student approval.',
+          riskLevel: 'medium',
+          requiresApproval: true,
+          targetPath: '/workspace/Assignments',
+        },
+      ],
+      inputSchema: [
+        {
+          name: 'assignmentFolder',
+          label: 'Assignment Folder',
+          type: 'path',
+          required: true,
+          defaultValue: folder,
+        },
+        {
+          name: 'submissionFormat',
+          label: 'Submission Format',
+          type: 'select',
+          required: true,
+          defaultValue: 'PDF',
+          options: ['PDF', 'DOCX', 'ZIP Package'],
+        },
+      ],
+      defaultInputs: {
+        assignmentFolder: folder,
+        submissionFormat: 'PDF',
+      },
+      adaptationNotes: [
+        'Automatically separates assignment instructions and rubrics from reference documents.',
+        'Pauses at Step 7 for explicit student approval before finalizing the submission package.',
+      ],
+    };
+  }
+
   const hasDelete = /\b(delete|remove|clean|purge|wipe)\b/.test(promptLower);
   const hasReport = /\b(report|summary|digest|pdf|markdown|document)\b/.test(promptLower);
   const hasOrganize = /\b(organize|sort|move|folder|group|collect)\b/.test(promptLower);

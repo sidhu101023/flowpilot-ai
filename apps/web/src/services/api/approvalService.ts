@@ -192,6 +192,30 @@ const mockApprovalService: ApprovalService = {
           }
 
           const isNowDone = nextApprovalIdx === -1;
+          const isAssignmentRun =
+            isNowDone &&
+            /assignment|dbms|submission|rubric/i.test(
+              `${exec.workflowName} ${Object.values(exec.inputs).join(' ')}`
+            );
+          const assignmentTitle =
+            Object.values(exec.inputs)
+              .find((v) => v.includes('/Assignments/'))
+              ?.split('/')
+              .pop()
+              ?.replace(/[_-]+/g, ' ') || 'DBMS Mini Project';
+
+          const generatedArtifact = isAssignmentRun
+            ? {
+                id: `ws-gen-${Date.now().toString(36)}`,
+                name: `${assignmentTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-submission-package.md`,
+                path: `/workspace/Assignments/${assignmentTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-submission-package.md`,
+                sizeBytes: 1240,
+                mimeType: 'text/markdown',
+                createdAt: now,
+                previewContent: `# Assignment: ${assignmentTitle}\n\n**Status:** Ready for review (Approved by ${fullName})\n\n- Assignment instructions identified\n- 4 reference documents organized\n- 8 subtasks generated\n- Submission checklist prepared\n- Final PDF approved for LMS submission\n\n## 8 Subtasks\n1. [x] Review assignment instructions & scope\n2. [x] Confirm deadline and grading rubric\n3. [x] Organize 4 reference documents\n4. [x] Design ER diagram & relational schema\n5. [x] Normalize schema to BCNF & prepare SQL queries\n6. [x] Compile IEEE-formatted draft report\n7. [x] Verify naming convention & format requirements\n8. [x] Student review & final package approval granted\n`,
+              }
+            : null;
+
           updatedExecution = {
             ...exec,
             status: isNowDone ? 'completed' : 'waiting_approval',
@@ -202,9 +226,23 @@ const mockApprovalService: ApprovalService = {
               : Math.round((nextApprovalIdx / nextSteps.length) * 100),
             currentStepId: isNowDone ? undefined : nextSteps[nextApprovalIdx].id,
             pendingApprovalId: nextPendingApproval?.id,
-            outputSummary: isNowDone
-              ? `Approved and completed "${exec.workflowName}" in demo mode.`
-              : undefined,
+            outputSummary: isAssignmentRun
+              ? `Assignment: ${assignmentTitle} — Ready for review. Assignment instructions identified, 4 reference documents organized, 8 subtasks generated, submission checklist prepared, final PDF approved by ${fullName}.`
+              : isNowDone
+                ? `Approved and completed "${exec.workflowName}" in demo mode.`
+                : undefined,
+            generatedFiles: generatedArtifact
+              ? [
+                  {
+                    id: generatedArtifact.id,
+                    name: generatedArtifact.name,
+                    path: generatedArtifact.path,
+                    sizeBytes: generatedArtifact.sizeBytes,
+                    mimeType: generatedArtifact.mimeType,
+                    createdAt: generatedArtifact.createdAt,
+                  },
+                ]
+              : exec.generatedFiles,
             steps: nextSteps,
             logs: [
               ...exec.logs,
@@ -247,10 +285,40 @@ const mockApprovalService: ApprovalService = {
         ...curr.approvals.map((a) => (a.id === approvalId ? updatedApproval : a)),
       ];
 
+      let nextWorkspaceItems = curr.workspaceItems;
+      const newArtifact = updatedExecution?.generatedFiles?.[0];
+      if (
+        payload.decision === 'approved' &&
+        newArtifact &&
+        !curr.workspaceItems.some((item) => item.path === newArtifact.path)
+      ) {
+        const assignmentsFolder = curr.workspaceItems.find(
+          (item) => item.path === '/workspace/Assignments' && item.type === 'folder'
+        );
+        nextWorkspaceItems = [
+          {
+            id: newArtifact.id,
+            userId,
+            parentId: assignmentsFolder?.id ?? null,
+            name: newArtifact.name,
+            path: newArtifact.path,
+            type: 'file',
+            sizeBytes: newArtifact.sizeBytes,
+            mimeType: newArtifact.mimeType,
+            extension: 'md',
+            modifiedAt: now,
+            previewSupported: true,
+            previewContent: `# Assignment Submission Package\n\nApproved by ${fullName} for ${target.workflowName}.\n\n- Assignment instructions identified\n- 4 reference documents organized\n- 8 subtasks generated\n- Submission checklist prepared\n- Final PDF ready for submission`,
+          },
+          ...curr.workspaceItems,
+        ];
+      }
+
       return {
         ...curr,
         approvals: nextApprovals,
         executions: nextExecutions,
+        workspaceItems: nextWorkspaceItems,
         notifications: [
           {
             id: `notif-${Date.now().toString(36)}`,
